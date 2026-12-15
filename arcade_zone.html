@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade Zone</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d35;--panel2:#202b49;--text:#f4f7ff;--muted:#aab6d3;--accent:#7c5cff;--cyan:#39d9d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1c2850 0,#0b1020 55%);color:var(--text);font:16px/1.5 system-ui, sans-serif}
+header{padding:36px 20px 24px;text-align:center}h1{font-size:clamp(2.3rem,7vw,4.5rem);line-height:1;margin:8px 0;background:linear-gradient(90deg,#a88cff,#43e6dc);color:transparent;background-clip:text}
+header p{color:var(--muted);margin:12px auto;max-width:600px}.wrap{max-width:1000px;margin:auto;padding:0 18px 40px}
+.tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 24px}
+button{border:0;border-radius:12px;padding:11px 17px;background:var(--panel2);color:var(--text);font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.2)}button.active,.primary{background:var(--accent)}
+.panel{display:none;background:rgba(21,29,53,.94);border:1px solid #303d62;border-radius:22px;padding:22px;box-shadow:0 18px 55px #0005}
+.panel.show{display:block}.gamehead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h2{margin:0 0 6px}.muted{color:var(--muted)}.stats{font-weight:800;color:var(--cyan)}
+canvas{display:block;max-width:100%;margin:18px auto;background:#080d1b;border:2px solid #35456e;border-radius:14px}
+.center{text-align:center}.big{font-size:1.25rem;font-weight:800;margin:18px 0}
+#target{width:100%;height:190px;background:#0b1329;border:2px dashed #43547f;border-radius:16px;display:grid;place-items:center;margin-top:16px}
+#dot{width:48px;height:48px;border-radius:50%;background:var(--cyan);box-shadow:0 0 25px #39d9d088;display:none;cursor:pointer}
+.memory{display:grid;grid-template-columns:repeat(4,minmax(50px,85px));gap:10px;justify-content:center;margin:20px auto}
+.tile{height:75px;font-size:1.6rem;background:#273657}.tile.revealed{background:#43588a}
+footer{text-align:center;color:var(--muted);padding:26px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><div>🎮 YOUR MINI GAME ARCADE</div><h1>ARCADE ZONE</h1><p>Pick a game, beat your high score, and have fun. No downloads needed.</p></header>
+<main class="wrap">
+<nav class="tabs">
+<button class="active" data-game="clicker">⚡ Click Rush</button>
+<button data-game="snake">🐍 Snake</button>
+<button data-game="memory">🧠 Memory Match</button>
+</nav>
+<section class="panel show" id="clicker">
+<div class="gamehead"><div><h2>Click Rush</h2><div class="muted">Click the glowing target as many times as you can.</div></div><div class="stats">Score: <span id="score">0</span></div></div>
+<div class="center"><div class="big" id="timer">Ready?</div><button class="primary" id="startClick">Start 15-second round</button><div id="target"><button id="dot" aria-label="Click target"></button></div><p class="muted" id="clickMsg">Press start to begin.</p></div>
+</section>
+<section class="panel" id="snake">
+<div class="gamehead"><div><h2>Snake</h2><div class="muted">Use arrow keys. Eat the dots and avoid the walls and yourself.</div></div><div class="stats">Score: <span id="snakeScore">0</span></div></div>
+<div class="center"><canvas id="board" width="400" height="400"></canvas><button class="primary" id="startSnake">Start / Restart</button><p class="muted">Arrow keys to move · Space to pause</p></div>
+</section>
+<section class="panel" id="memory">
+<div class="gamehead"><div><h2>Memory Match</h2><div class="muted">Find all eight matching pairs.</div></div><div class="stats">Moves: <span id="moves">0</span></div></div>
+<div class="memory" id="memoryGrid"></div><div class="center"><button class="primary" id="resetMemory">New game</button><p class="muted" id="memoryMsg">Flip two cards to find a pair.</p></div>
+</section>
+</main>
+<footer>Arcade Zone · Made for fun</footer>
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.panel').forEach(x=>x.classList.remove('show'));b.classList.add('active');document.getElementById(b.dataset.game).classList.add('show')}));
+let score=0,remaining=15,clickTimer=null;
+const dot=document.getElementById('dot'), target=document.getElementById('target');
+function moveDot(){dot.style.display='block';let maxX=Math.max(0,target.clientWidth-60),maxY=Math.max(0,target.clientHeight-60);dot.style.position='relative';dot.style.transform=`translate(${Math.random()*maxX-maxX/2}px,${Math.random()*maxY-maxY/2}px)`}
+document.getElementById('startClick').onclick=()=>{clearInterval(clickTimer);score=0;remaining=15;document.getElementById('score').textContent=score;document.getElementById('timer').textContent='15';document.getElementById('clickMsg').textContent='Go!';moveDot();clickTimer=setInterval(()=>{remaining--;document.getElementById('timer').textContent=remaining;if(remaining<=0){clearInterval(clickTimer);dot.style.display='none';document.getElementById('timer').textContent='Time!';document.getElementById('clickMsg').textContent=`You scored ${score} clicks! Play again to beat it.`}},1000)};
+dot.onclick=()=>{if(remaining>0){score++;document.getElementById('score').textContent=score;moveDot()}};
+const canvas=document.getElementById('board'),ctx=canvas.getContext('2d'),cell=20,tiles=20;let snake,food,dir,nextDir,running=false,paused=false,snakeLoop=null,snakeScore=0;
+function placeFood(){do{food={x:Math.floor(Math.random()*tiles),y:Math.floor(Math.random()*tiles)}}while(snake.some(p=>p.x===food.x&&p.y===food.y))}
+function drawSnake(){ctx.fillStyle='#080d1b';ctx.fillRect(0,0,400,400);ctx.fillStyle='#39d9d0';snake.forEach(p=>ctx.fillRect(p.x*cell+1,p.y*cell+1,cell-2,cell-2));ctx.fillStyle='#ffcc66';ctx.beginPath();ctx.arc(food.x*cell+10,food.y*cell+10,7,0,Math.PI*2);ctx.fill()}
+function endSnake(){running=false;clearInterval(snakeLoop);document.getElementById('snakeScore').textContent=snakeScore;ctx.fillStyle='#fff';ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText('Game over!',200,200)}
+function stepSnake(){if(paused)return;dir=nextDir;let head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(head.x<0||head.y<0||head.x>=tiles||head.y>=tiles||snake.some(p=>p.x===head.x&&p.y===head.y)){endSnake();return}snake.unshift(head);if(head.x===food.x&&head.y===food.y){snakeScore++;document.getElementById('snakeScore').textContent=snakeScore;placeFood()}else snake.pop();drawSnake()}
+function resetSnake(){clearInterval(snakeLoop);snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};snakeScore=0;paused=false;running=true;document.getElementById('snakeScore').textContent=0;placeFood();drawSnake();snakeLoop=setInterval(stepSnake,115)}
+document.getElementById('startSnake').onclick=resetSnake;
+document.addEventListener('keydown',e=>{let d={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0}}[e.key];if(d&&running){e.preventDefault();if(d.x!==-dir.x||d.y!==-dir.y)nextDir=d}if(e.code==='Space'&&running)paused=!paused});
+const symbols=['🍕','🚀','🐸','⭐','🎧','⚽','🍩','🐙'];let cards=[],first=null,lock=false,moves=0,matches=0;
+function newMemory(){cards=[...symbols,...symbols].sort(()=>Math.random()-.5);first=null;lock=false;moves=0;matches=0;document.getElementById('moves').textContent=0;document.getElementById('memoryMsg').textContent='Flip two cards to find a pair.';let grid=document.getElementById('memoryGrid');grid.innerHTML='';cards.forEach((s,i)=>{let b=document.createElement('button');b.className='tile';b.textContent='?';b.dataset.symbol=s;b.onclick=()=>flip(b);grid.appendChild(b)})}
+function flip(b){if(lock||b.classList.contains('revealed')||b.textContent!=='?')return;b.textContent=b.dataset.symbol;b.classList.add('revealed');if(!first){first=b;return}moves++;document.getElementById('moves').textContent=moves;if(first.dataset.symbol===b.dataset.symbol){matches++;first=null;if(matches===8)document.getElementById('memoryMsg').textContent=`You won in ${moves} moves!`}else{lock=true;let prev=first;setTimeout(()=>{prev.textContent='?';b.textContent='?';prev.classList.remove('revealed');b.classList.remove('revealed');first=null;lock=false},700)}}
+document.getElementById('resetMemory').onclick=newMemory;newMemory();
+</script>
+</body></html>
